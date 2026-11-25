@@ -49,6 +49,11 @@ name = "gpui_platform_macos"
 path = "src/gpui_platform_macos.rs"
 doctest = false
 
+[[test]]
+name = "reopen"
+path = "tests/reopen.rs"
+harness = false
+
 [dependencies.gpui]
 version = "=0.3.0"
 default-features = false
