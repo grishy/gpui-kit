@@ -1055,7 +1055,8 @@ impl Platform for WindowsPlatform {
     }
 
     fn write_to_clipboard(&self, item: ClipboardItem) {
-        write_to_clipboard(item);
+        // The platform owns this hidden HWND until Drop, on this thread.
+        write_to_clipboard(self.handle, item);
     }
 
     fn read_from_clipboard(&self) -> Option<ClipboardItem> {
@@ -1914,15 +1915,22 @@ mod tests {
     use std::ffi::{OsStr, OsString};
 
     use crate::clipboard::read_raw_clipboard_text;
-    use crate::{read_from_clipboard, write_to_clipboard};
-    use gpui::ClipboardItem;
+    use crate::read_from_clipboard;
+    use gpui::{ClipboardEntry, ClipboardItem, Image, ImageFormat, Platform};
     use windows::Win32::Security::Credentials::{
         CRED_PERSIST_SESSION, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW,
         CredWriteW,
     };
+    use windows::Win32::{
+        Foundation::HANDLE,
+        System::{
+            DataExchange::GetClipboardOwner,
+            StationsAndDesktops::{GetProcessWindowStation, GetUserObjectInformationW, UOI_NAME},
+        },
+    };
     use windows::core::{PCWSTR, PWSTR};
 
-    use super::{encode_restart_arguments, username_and_password};
+    use super::{WindowsPlatform, encode_restart_arguments, username_and_password};
 
     #[cfg(not(feature = "d3d11"))]
     #[test]
@@ -2046,22 +2054,53 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a disposable NearWordClipboard-<UUID> window station"]
     fn test_clipboard() {
+        // Check the actual station before touching its clipboard. An empty
+        // clipboard on the interactive desktop is still the user's clipboard.
+        let mut buffer = [0u16; 256];
+        // SAFETY: the station is borrowed from this process. The buffer is
+        // writable for its supplied byte length; UOI_NAME is NUL-terminated.
+        unsafe {
+            let station = GetProcessWindowStation().expect("get process window station");
+            GetUserObjectInformationW(
+                HANDLE(station.0),
+                UOI_NAME,
+                Some(buffer.as_mut_ptr().cast()),
+                std::mem::size_of_val(&buffer) as u32,
+                None,
+            )
+            .expect("get window station name");
+        }
+        let end = buffer.iter().position(|&ch| ch == 0).unwrap();
+        let name = String::from_utf16(&buffer[..end]).unwrap();
+        assert!(
+            name.strip_prefix("NearWordClipboard-")
+                .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok()),
+            "refusing clipboard test outside a disposable test station: {name}"
+        );
+
+        let platform = WindowsPlatform::new(true).expect("create clipboard owner window");
+        let write = |item| {
+            platform.write_to_clipboard(item);
+            // SAFETY: this only queries the owner of the private clipboard.
+            assert_eq!(unsafe { GetClipboardOwner() }.ok(), Some(platform.handle));
+        };
         let item = ClipboardItem::new_string("你好，我是张小白".to_string());
-        write_to_clipboard(item.clone());
+        write(item.clone());
         assert_eq!(read_from_clipboard(), Some(item));
 
         let item = ClipboardItem::new_string("12345".to_string());
-        write_to_clipboard(item.clone());
+        write(item.clone());
         assert_eq!(read_from_clipboard(), Some(item));
 
         let item = ClipboardItem::new_string_with_json_metadata("abcdef".to_string(), vec![3, 4]);
-        write_to_clipboard(item.clone());
+        write(item.clone());
         assert_eq!(read_from_clipboard(), Some(item));
 
         let item =
             ClipboardItem::new_string_with_json_metadata("before\0after".to_string(), vec![12]);
-        write_to_clipboard(item);
+        write(item);
         assert_eq!(
             read_from_clipboard(),
             Some(ClipboardItem::new_string_with_json_metadata(
@@ -2071,13 +2110,13 @@ mod tests {
         );
 
         let item = ClipboardItem::new_string_with_json_metadata("a\nb\nc".to_string(), vec![5]);
-        write_to_clipboard(item.clone());
+        write(item.clone());
         assert_eq!(read_raw_clipboard_text().as_deref(), Some("a\r\nb\r\nc"));
         assert_eq!(read_from_clipboard(), Some(item));
 
         let item =
             ClipboardItem::new_string_with_json_metadata("a\r\nb\nc\rd".to_string(), vec![6]);
-        write_to_clipboard(item);
+        write(item);
         assert_eq!(read_raw_clipboard_text().as_deref(), Some("a\r\nb\r\nc\rd"));
         assert_eq!(
             read_from_clipboard(),
@@ -2086,5 +2125,15 @@ mod tests {
                 vec![6],
             )),
         );
+
+        let image = Image::from_bytes(
+            ImageFormat::Svg,
+            b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec(),
+        );
+        let mut mixed =
+            ClipboardItem::new_string_with_json_metadata("text with image".into(), vec![1, 2]);
+        mixed.entries.push(ClipboardEntry::Image(image));
+        write(mixed.clone());
+        assert_eq!(read_from_clipboard(), Some(mixed));
     }
 }
