@@ -10,6 +10,8 @@ Cargo patches. Keep old revisions reachable for existing consumers.
   still present, otherwise use the first available row or no cursor. A later
   query supersedes the previous search, including when typing back to the
   original text. Preserve navigation while results arrive if the row survives.
+- **Native assets:** drop `debug-embed` once upstream's debug builds render
+  bundled icons on a different machine without the build host's source tree.
 - **Engine:** the [workspace manifest](../Cargo.toml) pins
   [NearWord's GPUI fork](https://github.com/grishy/gpui) for hover hit testing,
   Windows clipboard ownership and macOS reopen. Those fixes belong there,

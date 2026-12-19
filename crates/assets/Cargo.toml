@@ -28,7 +28,8 @@ gpui_platform = { workspace = true, features = ["multithreaded", "x11"] }
 gpui-fast-platform = { workspace = true, features = ["multithreaded", "x11", "windows-manifest-provided-by-host"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-rust-embed = { version = "8.7.2", features = ["interpolate-folder-path", "include-exclude"], optional = true }
+# Modified by NearWord: copied debug builds must not read icons from the build host's Cargo cache.
+rust-embed = { version = "8.7.2", features = ["debug-embed", "interpolate-folder-path", "include-exclude"], optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 reqwest = { workspace = true, optional = true }
