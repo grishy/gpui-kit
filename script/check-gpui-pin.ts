@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+// Modified by NearWord: check the runtime source as well as the version.
 /**
  * Keep the official runtime family and the snapshot compatibility family
  * separately aligned. Published Kit manifests carry these exact requirements.
@@ -8,13 +9,14 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const manifestPath = process.argv[2] ?? join(resolve(import.meta.dir, ".."), "Cargo.toml");
+type Dependency = { package?: string; version?: string; git?: string; rev?: string };
 const manifest = Bun.TOML.parse(readFileSync(manifestPath, "utf8")) as {
-  workspace?: { dependencies?: Record<string, string | { package?: string; version?: string }> };
+  workspace?: { dependencies?: Record<string, string | Dependency> };
 };
 const deps = Object.entries(manifest.workspace?.dependencies ?? {}).map(([alias, spec]) =>
   typeof spec === "string"
     ? { alias, pkg: alias, version: spec }
-    : { alias, pkg: spec.package ?? alias, version: spec.version },
+    : { alias, pkg: spec.package ?? alias, version: spec.version, git: spec.git, rev: spec.rev },
 );
 
 const official = ["gpui", "gpui_platform", "gpui_platform_apple", "gpui_platform_web", "gpui_sum_tree"];
@@ -39,7 +41,17 @@ function checkFamily(label: string, members: typeof deps) {
   }
 }
 
-checkFamily("Official GPUI", deps.filter((dep) => official.includes(dep.pkg)));
+const runtime = deps.filter((dep) => official.includes(dep.pkg));
+const fork = runtime.find((dep) => dep.git);
+if (
+  fork &&
+  (!/^[0-9a-f]{40}$/.test(fork.rev ?? "") ||
+    runtime.some((dep) => dep.git !== fork.git || dep.rev !== fork.rev))
+) {
+  errors.push("Official GPUI crates must share one Git URL and full commit SHA");
+}
+
+checkFamily("Official GPUI", runtime);
 checkFamily("Snapshot compatibility", deps.filter((dep) => dep.pkg.startsWith("gpui-pre")));
 
 for (const pkg of ["gpui-pre", "gpui-pre-platform", "gpui-pre-apple", "gpui-pre-web"]) {

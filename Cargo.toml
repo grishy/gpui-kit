@@ -57,12 +57,11 @@ gpui-kit-assets = { path = "crates/assets", version = "1.0.0", default-features 
 gpui-fps = { path = "crates/fps", version = "1.0.0", default-features = false }
 gpui-webview = { path = "crates/webview", version = "1.0.0", default-features = false }
 
-# Pin the official family together so Kit and direct GPUI users share one
-# runtime.
-gpui = { version = "=0.3.0" }
-gpui_platform = { package = "gpui_platform", version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"] }
-gpui_apple = { package = "gpui_platform_apple", version = "=0.3.0" }
-gpui_web = { package = "gpui_platform_web", version = "=0.3.0", default-features = false }
+# Modified by NearWord: keep the engine and its platform types on one revision.
+gpui = { git = "https://github.com/grishy/gpui.git", rev = "3a293ddb7b0b9e81cc57a4899a002b39167c5720", version = "=0.3.0" }
+gpui_platform = { git = "https://github.com/grishy/gpui.git", rev = "3a293ddb7b0b9e81cc57a4899a002b39167c5720", package = "gpui_platform", version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"] }
+gpui_apple = { git = "https://github.com/grishy/gpui.git", rev = "3a293ddb7b0b9e81cc57a4899a002b39167c5720", package = "gpui_platform_apple", version = "=0.3.0" }
+gpui_web = { git = "https://github.com/grishy/gpui.git", rev = "3a293ddb7b0b9e81cc57a4899a002b39167c5720", package = "gpui_platform_web", version = "=0.3.0", default-features = false }
 # Fast is optional; existing crates select it through their gpui-fast feature.
 # Explicit package fields make Cargo use these dependency keys as Rust crate names;
 # the packages declare the same library names as the pre backend.
@@ -82,7 +81,7 @@ gpui-fast-web = { package = "gpui-fast-web", version = "0.1.23", default-feature
 # relative (`gpui::`) in crates without gpui-kit and `#[bench]` names the
 # caller's own `criterion` crate.
 gpui_macros = { package = "gpui-pre-macros", version = "=0.3.16" }
-sum-tree = { package = "gpui_sum_tree", version = "=0.3.0" }
+sum-tree = { git = "https://github.com/grishy/gpui.git", rev = "3a293ddb7b0b9e81cc57a4899a002b39167c5720", package = "gpui_sum_tree", version = "=0.3.0" }
 reqwest = { version = "0.12.15", default-features = false, features = [
     "charset",
     "http2",
