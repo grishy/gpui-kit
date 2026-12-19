@@ -1,3 +1,5 @@
+// Modified by NearWord: verify the cursor as well as the committed value.
+
 use gpui::{
     AnyElement, App, ClickEvent, Context, DismissEvent, Edges, ElementId, Entity, EventEmitter,
     FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, Length, ParentElement, Render,
@@ -1745,6 +1747,11 @@ mod tests {
             "the trigger keeps the committed value while another row is highlighted: {texts:?}",
         );
         assert!(clear);
+        assert_eq!(
+            list.read_with(cx, |list, _| list.selected_index()),
+            Some(IndexPath::new(0)),
+            "the cursor moves to the first match when the committed row is filtered out",
+        );
 
         cx.update(|window, cx| {
             list.update(cx, |list, cx| list.set_query("zzz", window, cx));
@@ -1757,6 +1764,16 @@ mod tests {
         assert!(
             clear,
             "the clear button stays while a value is selected, even with no matches",
+        );
+        assert_eq!(list.read_with(cx, |list, _| list.selected_index()), None);
+
+        cx.update(|window, cx| {
+            list.update(cx, |list, cx| list.set_query("", window, cx));
+        });
+        assert_eq!(
+            list.read_with(cx, |list, _| list.selected_index()),
+            Some(IndexPath::new(1)),
+            "clearing the search returns the cursor to the committed row",
         );
     }
 

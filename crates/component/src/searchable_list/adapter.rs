@@ -1,3 +1,5 @@
+// Modified by NearWord: prefer the committed choice after filtering.
+
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
     div,
@@ -185,6 +187,11 @@ impl<D: SearchableListDelegate + 'static> ListDelegate for SearchableListAdapter
     ) -> gpui::Task<()> {
         self.query = SharedString::from(query.to_string());
         self.delegate.perform_search(query, window, cx)
+    }
+
+    fn preferred_selected_index(&self, _: &App) -> Option<IndexPath> {
+        let selected_value = self.selection_snapshot.first()?.1.value();
+        self.delegate.position(selected_value)
     }
 
     fn set_selected_index(
